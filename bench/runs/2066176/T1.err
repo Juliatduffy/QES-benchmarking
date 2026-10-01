@@ -1,0 +1,45 @@
+
+OPENMP DISPLAY ENVIRONMENT BEGIN
+  _OPENMP = '201511'
+  OMP_DYNAMIC = 'FALSE'
+  OMP_NESTED = 'FALSE'
+  OMP_NUM_THREADS = '1'
+  OMP_SCHEDULE = 'DYNAMIC'
+  OMP_PROC_BIND = 'CLOSE'
+  OMP_PLACES = '{0,96},{1,97},{2,98},{3,99},{4,100},{5,101},{6,102},{7,103},{8,104},{9,105},{10,106},{11,107},{12,108},{13,109},{14,110},{15,111},{16,112},{17,113},{18,114},{19,115},{20,116},{21,117},{22,118},{23,119},{24,120},{25,121},{26,122},{27,123},{28,124},{29,125},{30,126},{31,127},{32,128},{33,129},{34,130},{35,131},{36,132},{37,133},{38,134},{39,135},{40,136},{41,137},{42,138},{43,139},{44,140},{45,141},{46,142},{47,143},{48,144},{49,145},{50,146},{51,147},{52,148},{53,149},{54,150},{55,151},{56,152},{57,153},{58,154},{59,155},{60,156},{61,157},{62,158},{63,159},{64,160},{65,161},{66,162},{67,163},{68,164},{69,165},{70,166},{71,167},{72,168},{73,169},{74,170},{75,171},{76,172},{77,173},{78,174},{79,175},{80,176},{81,177},{82,178},{83,179},{84,180},{85,181},{86,182},{87,183},{88,184},{89,185},{90,186},{91,187},{92,188},{93,189},{94,190},{95,191}'
+  OMP_STACKSIZE = '0'
+  OMP_WAIT_POLICY = 'PASSIVE'
+  OMP_THREAD_LIMIT = '4294967295'
+  OMP_MAX_ACTIVE_LEVELS = '1'
+  OMP_CANCELLATION = 'FALSE'
+  OMP_DEFAULT_DEVICE = '0'
+  OMP_MAX_TASK_PRIORITY = '0'
+  OMP_DISPLAY_AFFINITY = 'TRUE'
+  OMP_AFFINITY_FORMAT = 'level %L thread %i affinity %A'
+  OMP_ALLOCATOR = 'omp_default_mem_alloc'
+  OMP_TARGET_OFFLOAD = 'DEFAULT'
+OPENMP DISPLAY ENVIRONMENT END
+[!! WARNING !!]	 Optix not supported -> set method to serial (methodLocalMixing = 1)
+	Command being timed: "/uufs/chpc.utah.edu/common/home/u1417379/QES-project/QES-Public/build-omp/qesWinds/qesWinds -q /uufs/chpc.utah.edu/common/home/u1417379/QES-project/bench/inputs/seoulgrid_flat2s.xml -s 1 -o /scratch/general/vast/u1417379/qes-bench/2066176/T1"
+	User time (seconds): 103.89
+	System time (seconds): 4.19
+	Percent of CPU this job got: 99%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 1:49.15
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10678612
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 0
+	Minor (reclaiming a frame) page faults: 2672059
+	Voluntary context switches: 12191
+	Involuntary context switches: 137
+	Swaps: 0
+	File system inputs: 0
+	File system outputs: 2339280
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

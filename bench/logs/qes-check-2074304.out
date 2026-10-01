@@ -1,0 +1,10 @@
+node grn035  threads 96  2026-09-28T12:55:42-06:00
+code: no commits + uncommitted changes
+baseline  22.01 ms/iter   (200 iterations, residual 0.183208466)
+new       22.00 ms/iter   (200 iterations, residual 0.183208466)
+--- new vs baseline wind field ---
+var               n      ndiff   maxULP    max|diff|        relL2      relLinf        L2(ref)       L2(test)
+u          74649600          0        0   0.0000e+00   0.0000e+00   0.0000e+00 3.48948778e+04 3.48948778e+04
+v          74649600          0        0   0.0000e+00   0.0000e+00   0.0000e+00 3.48372355e+05 3.48372355e+05
+w          74649600          0        0   0.0000e+00   0.0000e+00   0.0000e+00 1.58985330e+03 1.58985330e+03
+VERDICT: BITWISE IDENTICAL

@@ -1,0 +1,21 @@
+# Original QES clone (with its own .git); kept outside version control
+/QES-Public.orig/
+
+# Build outputs (QES-Public/.gitignore also covers build*/)
+build*/
+Build*/
+
+# Python environment for plotting; recreate with:
+#   module load python/3.11.7 && python3 -m venv bench/.venv && bench/.venv/bin/pip install netCDF4 xarray matplotlib numpy
+bench/.venv/
+__pycache__/
+
+# Compiled programs: saved baseline binaries and tools (rebuild from source)
+bench/bin/
+bench/tools/ncdiff_fields
+
+# QES wind output files (large; benchmark outputs live on /scratch)
+*.nc
+
+# Editor settings
+.vscode/

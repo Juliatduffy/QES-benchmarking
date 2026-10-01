@@ -1,0 +1,107 @@
+===== buildings =====
+###################################################################
+#                                                                 #
+#                        Welcome to QES                           #
+#                                                                 #
+###################################################################
+Version: v2.3.1
+* No CUDA support - CPU Only Computations!
+* OpenMP is available!
+###################################################################
+Summary of QES-WINDS options: 
+----------------------------
+qesWindsParamFile: ../buildings.xml
+----------------------------
+Wind Solver:		 ON	 [Red/Black Solver (CPU)]
+Turbulence model:	 OFF
+Verbose:		 OFF
+----------------------------
+Output file basename:        buildings
+Winds visualization output:  ON
+Winds workspace output:      OFF
+Winds terrain mesh output:   OFF
+Turbulence output:           OFF
+###################################################################
+[!! WARNING !!]	 Optix not supported -> set method to serial (methodLocalMixing = 1)
+-------------------------------------------------------------------
+[QES-WINDS]	 Initialization of wind model...
+[QES-WINDS]	 Allocating Memory...[QES-WINDS]	 Allocating Memory... [DONE]
+[QES-WINDS]	 Sensors have been loaded (total sensors = 1).
+[QES-WINDS]	 Consolidating building data...
+[QES-WINDS]	 Sorting buildings by height...[QES-WINDS]	 Sorting buildings by height... [DONE]
+		 elapsed time: 0.00141708 s
+[QES-WINDS]	 Defining solid walls...[QES-WINDS]	 Defining solid walls... [DONE]
+		 elapsed time: 0.20679 s
+[NetCDFOutput] 	 create new file: buildings_windsOut.nc
+[QES-WINDS] 	 Getting output fields for visualisation file
+-------------------------------------------------------------------
+[Solver]	 Initializing Red/Black Solver (CPU) ...
+-------------------------------------------------------------------
+[QES-WINDS]	 Wind field at 2020-01-01T00:00:00 (1/1).
+100% [||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||]
+----------------------------
+[QES-WINDS]	 Applying Wind Profile...
+		 elapsed time: 0.0207775 s
+[QES-WINDS]	 Applying parameterizations...
+		 elapsed time: 0.00511067 s
+[Solver]	 Running Red/Black CPU Solver ...
+[Solver]	 Residual after 500 itertations: 0.046600342
+		 elapsed time: 3.10033 s
+[NetCDFOutput] 	 closing file: buildings_windsOut.nc
+QES-Winds Exiting.
+===== buildings_params =====
+###################################################################
+#                                                                 #
+#                        Welcome to QES                           #
+#                                                                 #
+###################################################################
+Version: v2.3.1
+* No CUDA support - CPU Only Computations!
+* OpenMP is available!
+###################################################################
+Summary of QES-WINDS options: 
+----------------------------
+qesWindsParamFile: ../buildings_params.xml
+----------------------------
+Wind Solver:		 ON	 [Red/Black Solver (CPU)]
+Turbulence model:	 OFF
+Verbose:		 OFF
+----------------------------
+Output file basename:        buildings_params
+Winds visualization output:  ON
+Winds workspace output:      OFF
+Winds terrain mesh output:   OFF
+Turbulence output:           OFF
+###################################################################
+[!! WARNING !!]	 Optix not supported -> set method to serial (methodLocalMixing = 1)
+-------------------------------------------------------------------
+[QES-WINDS]	 Initialization of wind model...
+[QES-WINDS]	 Allocating Memory...[QES-WINDS]	 Allocating Memory... [DONE]
+[QES-WINDS]	 Sensors have been loaded (total sensors = 1).
+[QES-WINDS]	 Consolidating building data...
+[QES-WINDS]	 Sorting buildings by height...[QES-WINDS]	 Sorting buildings by height... [DONE]
+		 elapsed time: 0.00136063 s
+[QES-WINDS]	 Defining solid walls...[QES-WINDS]	 Defining solid walls... [DONE]
+		 elapsed time: 0.206309 s
+[NetCDFOutput] 	 create new file: buildings_params_windsOut.nc
+[QES-WINDS] 	 Getting output fields for visualisation file
+-------------------------------------------------------------------
+[Solver]	 Initializing Red/Black Solver (CPU) ...
+-------------------------------------------------------------------
+[QES-WINDS]	 Wind field at 2020-01-01T00:00:00 (1/1).
+100% [||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||]
+----------------------------
+[QES-WINDS]	 Applying Wind Profile...
+		 elapsed time: 0.0208408 s
+[QES-WINDS]	 Applying parameterizations...
+[QES-WINDS]	 Applying upwind cavity parameterization...
+[QES-WINDS]	 Applying wake behind building parameterization...
+[QES-WINDS]	 Applying street canyon parameterization...
+[QES-WINDS]	 Applying sidewall parameterization...
+[QES-WINDS]	 Applying rooftop parameterization...
+		 elapsed time: 0.313729 s
+[Solver]	 Running Red/Black CPU Solver ...
+[Solver]	 Residual after 500 itertations: 0.035980701
+		 elapsed time: 2.88635 s
+[NetCDFOutput] 	 closing file: buildings_params_windsOut.nc
+QES-Winds Exiting.

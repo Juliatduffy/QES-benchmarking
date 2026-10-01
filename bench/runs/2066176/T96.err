@@ -1,0 +1,141 @@
+
+OPENMP DISPLAY ENVIRONMENT BEGIN
+  _OPENMP = '201511'
+  OMP_DYNAMIC = 'FALSE'
+  OMP_NESTED = 'FALSE'
+  OMP_NUM_THREADS = '96'
+  OMP_SCHEDULE = 'DYNAMIC'
+  OMP_PROC_BIND = 'CLOSE'
+  OMP_PLACES = '{0,96},{1,97},{2,98},{3,99},{4,100},{5,101},{6,102},{7,103},{8,104},{9,105},{10,106},{11,107},{12,108},{13,109},{14,110},{15,111},{16,112},{17,113},{18,114},{19,115},{20,116},{21,117},{22,118},{23,119},{24,120},{25,121},{26,122},{27,123},{28,124},{29,125},{30,126},{31,127},{32,128},{33,129},{34,130},{35,131},{36,132},{37,133},{38,134},{39,135},{40,136},{41,137},{42,138},{43,139},{44,140},{45,141},{46,142},{47,143},{48,144},{49,145},{50,146},{51,147},{52,148},{53,149},{54,150},{55,151},{56,152},{57,153},{58,154},{59,155},{60,156},{61,157},{62,158},{63,159},{64,160},{65,161},{66,162},{67,163},{68,164},{69,165},{70,166},{71,167},{72,168},{73,169},{74,170},{75,171},{76,172},{77,173},{78,174},{79,175},{80,176},{81,177},{82,178},{83,179},{84,180},{85,181},{86,182},{87,183},{88,184},{89,185},{90,186},{91,187},{92,188},{93,189},{94,190},{95,191}'
+  OMP_STACKSIZE = '0'
+  OMP_WAIT_POLICY = 'PASSIVE'
+  OMP_THREAD_LIMIT = '4294967295'
+  OMP_MAX_ACTIVE_LEVELS = '1'
+  OMP_CANCELLATION = 'FALSE'
+  OMP_DEFAULT_DEVICE = '0'
+  OMP_MAX_TASK_PRIORITY = '0'
+  OMP_DISPLAY_AFFINITY = 'TRUE'
+  OMP_AFFINITY_FORMAT = 'level %L thread %i affinity %A'
+  OMP_ALLOCATOR = 'omp_default_mem_alloc'
+  OMP_TARGET_OFFLOAD = 'DEFAULT'
+OPENMP DISPLAY ENVIRONMENT END
+[!! WARNING !!]	 Optix not supported -> set method to serial (methodLocalMixing = 1)
+level 1 thread 0x14a137b769c0 affinity 0,96
+level 1 thread 0x149f44f55700 affinity 1,97
+level 1 thread 0x149ea3be7700 affinity 2,98
+level 1 thread 0x149ea39e6700 affinity 3,99
+level 1 thread 0x149ea37e5700 affinity 4,100
+level 1 thread 0x149ea35e4700 affinity 5,101
+level 1 thread 0x149ea33e3700 affinity 6,102
+level 1 thread 0x149ea31e2700 affinity 7,103
+level 1 thread 0x149ea2fe1700 affinity 8,104
+level 1 thread 0x149ea2de0700 affinity 9,105
+level 1 thread 0x149ea2bdf700 affinity 10,106
+level 1 thread 0x149ea29de700 affinity 11,107
+level 1 thread 0x149ea27dd700 affinity 12,108
+level 1 thread 0x149ea25dc700 affinity 13,109
+level 1 thread 0x149ea23db700 affinity 14,110
+level 1 thread 0x149ea21da700 affinity 15,111
+level 1 thread 0x149ea1fd9700 affinity 16,112
+level 1 thread 0x149ea1dd8700 affinity 17,113
+level 1 thread 0x149ea1bd7700 affinity 18,114
+level 1 thread 0x149ea19d6700 affinity 19,115
+level 1 thread 0x149ea17d5700 affinity 20,116
+level 1 thread 0x149ea15d4700 affinity 21,117
+level 1 thread 0x149ea13d3700 affinity 22,118
+level 1 thread 0x149ea11d2700 affinity 23,119
+level 1 thread 0x149ea0fd1700 affinity 24,120
+level 1 thread 0x149ea0dd0700 affinity 25,121
+level 1 thread 0x149ea0bcf700 affinity 26,122
+level 1 thread 0x149ea09ce700 affinity 27,123
+level 1 thread 0x149ea07cd700 affinity 28,124
+level 1 thread 0x149ea05cc700 affinity 29,125
+level 1 thread 0x149ea03cb700 affinity 30,126
+level 1 thread 0x149ea01ca700 affinity 31,127
+level 1 thread 0x149e9ffc9700 affinity 32,128
+level 1 thread 0x149e9fdc8700 affinity 33,129
+level 1 thread 0x149e9fbc7700 affinity 34,130
+level 1 thread 0x149e9f9c6700 affinity 35,131
+level 1 thread 0x149e9f7c5700 affinity 36,132
+level 1 thread 0x149e9f5c4700 affinity 37,133
+level 1 thread 0x149e9f3c3700 affinity 38,134
+level 1 thread 0x149e9f1c2700 affinity 39,135
+level 1 thread 0x149e9efc1700 affinity 40,136
+level 1 thread 0x149e9edc0700 affinity 41,137
+level 1 thread 0x149e9ebbf700 affinity 42,138
+level 1 thread 0x149e9e9be700 affinity 43,139
+level 1 thread 0x149e9e7bd700 affinity 44,140
+level 1 thread 0x149e9e5bc700 affinity 45,141
+level 1 thread 0x149e9e3bb700 affinity 46,142
+level 1 thread 0x149e9e1ba700 affinity 47,143
+level 1 thread 0x149e9dfb9700 affinity 48,144
+level 1 thread 0x149e9ddb8700 affinity 49,145
+level 1 thread 0x149e9dbb7700 affinity 50,146
+level 1 thread 0x149e9d9b6700 affinity 51,147
+level 1 thread 0x149e9d7b5700 affinity 52,148
+level 1 thread 0x149e9d5b4700 affinity 53,149
+level 1 thread 0x149e9d3b3700 affinity 54,150
+level 1 thread 0x149e9d1b2700 affinity 55,151
+level 1 thread 0x149e9cfb1700 affinity 56,152
+level 1 thread 0x149e9cdb0700 affinity 57,153
+level 1 thread 0x149e9cbaf700 affinity 58,154
+level 1 thread 0x149e9c9ae700 affinity 59,155
+level 1 thread 0x149e9c7ad700 affinity 60,156
+level 1 thread 0x149e9c5ac700 affinity 61,157
+level 1 thread 0x149e9c3ab700 affinity 62,158
+level 1 thread 0x149e9c1aa700 affinity 63,159
+level 1 thread 0x149e9bfa9700 affinity 64,160
+level 1 thread 0x149e9bda8700 affinity 65,161
+level 1 thread 0x149e9bba7700 affinity 66,162
+level 1 thread 0x149e9b9a6700 affinity 67,163
+level 1 thread 0x149e9b7a5700 affinity 68,164
+level 1 thread 0x149e9b5a4700 affinity 69,165
+level 1 thread 0x149e9b3a3700 affinity 70,166
+level 1 thread 0x149e9b1a2700 affinity 71,167
+level 1 thread 0x149e9afa1700 affinity 72,168
+level 1 thread 0x149e9ada0700 affinity 73,169
+level 1 thread 0x149e9ab9f700 affinity 74,170
+level 1 thread 0x149e9a99e700 affinity 75,171
+level 1 thread 0x149e9a79d700 affinity 76,172
+level 1 thread 0x149e9a59c700 affinity 77,173
+level 1 thread 0x149e9a39b700 affinity 78,174
+level 1 thread 0x149e9a19a700 affinity 79,175
+level 1 thread 0x149e99f99700 affinity 80,176
+level 1 thread 0x149e99d98700 affinity 81,177
+level 1 thread 0x149e99b97700 affinity 82,178
+level 1 thread 0x149e99996700 affinity 83,179
+level 1 thread 0x149e99795700 affinity 84,180
+level 1 thread 0x149e99594700 affinity 85,181
+level 1 thread 0x149e99393700 affinity 86,182
+level 1 thread 0x149e99192700 affinity 87,183
+level 1 thread 0x149e98f91700 affinity 88,184
+level 1 thread 0x149e98d90700 affinity 89,185
+level 1 thread 0x149e98b8f700 affinity 90,186
+level 1 thread 0x149e9898e700 affinity 91,187
+level 1 thread 0x149e9878d700 affinity 92,188
+level 1 thread 0x149e9858c700 affinity 93,189
+level 1 thread 0x149e9838b700 affinity 94,190
+level 1 thread 0x149e9818a700 affinity 95,191
+	Command being timed: "/uufs/chpc.utah.edu/common/home/u1417379/QES-project/QES-Public/build-omp/qesWinds/qesWinds -q /uufs/chpc.utah.edu/common/home/u1417379/QES-project/bench/inputs/seoulgrid_flat2s.xml -s 1 -o /scratch/general/vast/u1417379/qes-bench/2066176/T96"
+	User time (seconds): 420.53
+	System time (seconds): 4.26
+	Percent of CPU this job got: 2633%
+	Elapsed (wall clock) time (h:mm:ss or m:ss): 0:16.13
+	Average shared text size (kbytes): 0
+	Average unshared data size (kbytes): 0
+	Average stack size (kbytes): 0
+	Average total size (kbytes): 0
+	Maximum resident set size (kbytes): 10678768
+	Average resident set size (kbytes): 0
+	Major (requiring I/O) page faults: 42
+	Minor (reclaiming a frame) page faults: 2672343
+	Voluntary context switches: 12666
+	Involuntary context switches: 290
+	Swaps: 0
+	File system inputs: 5488
+	File system outputs: 2339288
+	Socket messages sent: 0
+	Socket messages received: 0
+	Signals delivered: 0
+	Page size (bytes): 4096
+	Exit status: 0

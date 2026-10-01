@@ -1,0 +1,48 @@
+###################################################################
+#                                                                 #
+#                        Welcome to QES                           #
+#                                                                 #
+###################################################################
+Version: v2.3.1
+* No CUDA support - CPU Only Computations!
+* OpenMP is available!
+###################################################################
+Summary of QES-WINDS options: 
+----------------------------
+qesWindsParamFile: /uufs/chpc.utah.edu/common/home/u1417379/QES-project/bench/inputs/seoulgrid_flat2s.xml
+----------------------------
+Wind Solver:		 ON	 [Red/Black Solver (CPU)]
+Turbulence model:	 OFF
+Verbose:		 OFF
+----------------------------
+Output file basename:        /scratch/general/vast/u1417379/qes-bench/2066176/T1
+Winds visualization output:  ON
+Winds workspace output:      OFF
+Winds terrain mesh output:   OFF
+Turbulence output:           OFF
+###################################################################
+-------------------------------------------------------------------
+[QES-WINDS]	 Initialization of wind model...
+[QES-WINDS]	 Allocating Memory...[QES-WINDS]	 Allocating Memory... [DONE]
+[QES-WINDS]	 Sensors have been loaded (total sensors = 2).
+[QES-WINDS]	 Defining solid walls...[QES-WINDS]	 Defining solid walls... [DONE]
+		 elapsed time: 2.53028 s
+[NetCDFOutput] 	 create new file: /scratch/general/vast/u1417379/qes-bench/2066176/T1_windsOut.nc
+[QES-WINDS] 	 Getting output fields for visualisation file
+-------------------------------------------------------------------
+[Solver]	 Initializing Red/Black Solver (CPU) ...
+-------------------------------------------------------------------
+[QES-WINDS]	 Wind field at 2020-01-01T00:00:00 (1/1).
+100% [||||||||||||||||||||||||||||||||||||||||||||||||||||||||||||]
+----------------------------
+[QES-WINDS]	 Applying Wind Profile...
+		 elapsed time: 2.45218 s
+[QES-WINDS]	 Applying parameterizations...
+		 elapsed time: 0.0421789 s
+[Solver]	 Running Red/Black CPU Solver ...
+[Solver]	 Residual after 200 itertations: 0.183208466
+		 elapsed time: 97.6024 s
+Applying log law parameterization...[done]
+Elapsed time for applying log law: 0.401645 s
+[NetCDFOutput] 	 closing file: /scratch/general/vast/u1417379/qes-bench/2066176/T1_windsOut.nc
+QES-Winds Exiting.

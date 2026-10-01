@@ -1,0 +1,54 @@
+--------------------------------------------------------------------------------
+Load module for QES on UTAH CHPC cluster
+
+Currently Loaded Modules:
+  1) cuda/11.8.0  (g)   4) zlib/1.2.13    7) hdf5/1.14.3
+  2) cmake/3.21.4       5) boost/1.83.0   8) netcdf-c/4.9.2
+  3) gcc/11.2.0         6) gdal/3.8.5     9) netcdf-cxx/4.2
+
+  Where:
+   g:  built for GPU
+
+ 
+
+--------------------------------------------------------------------------------
+-- Building QES v2.3.1
+-- CMake Module Path: /uufs/chpc.utah.edu/common/home/u1417379/QES-project/QES-Public/cmake;/uufs/chpc.utah.edu/common/home/u1417379/QES-project/QES-Public/cmake/Modules/
+-- Compiling with GNU, Version: 11.2.0
+-- OpenMP Found: TRUE, -fopenmp, /uufs/chpc.utah.edu/sys/spack/linux-rocky8-nehalem/gcc-8.5.0/gcc-11.2.0-wc2i7djjsrbmf7or7prpvcjf4xlcijdf/lib64/libgomp.so;/lib64/libpthread.so
+-- Enabling OpenMP
+-- Building the 'Release' version of QES.
+-- If you want something different, use -DCMAKE_BUILD_TYPE=Debug, Release, RelWithDebInfo, MinSizeRel.
+-- Found Boost Libraries in Boost::program_options;Boost::date_time, Version 1.83.0
+-- Searching for NETCDF_CXX interfaces (via header file netcdf and library netcdf_c++4)...
+--      looking in /uufs/chpc.utah.edu/sys/installdir/netcdf-cxx/4.3.0-5.4.0g/include
+-- All NetCDF Libraries: /uufs/chpc.utah.edu/sys/installdir/netcdf-cxx/4.3.0-5.4.0g/lib/libnetcdf_c++4.so;/uufs/chpc.utah.edu/sys/spack/v019/linux-rocky8-nehalem/gcc-11.2.0/netcdf-c-4.9.2-hmirfb55dmqdua7houlbshbxjny6clby/lib/libnetcdf.so
+-- Found NetCDF: /uufs/chpc.utah.edu/sys/spack/v019/linux-rocky8-nehalem/gcc-11.2.0/netcdf-c-4.9.2-hmirfb55dmqdua7houlbshbxjny6clby/include: /uufs/chpc.utah.edu/sys/spack/v019/linux-rocky8-nehalem/gcc-11.2.0/netcdf-c-4.9.2-hmirfb55dmqdua7houlbshbxjny6clby/lib/libnetcdf.so, /uufs/chpc.utah.edu/sys/installdir/netcdf-cxx/4.3.0-5.4.0g/include, /uufs/chpc.utah.edu/sys/installdir/netcdf-cxx/4.3.0-5.4.0g/lib/libnetcdf_c++4.so
+-- Found GDAL: /uufs/chpc.utah.edu/sys/spack/v019/linux-rocky8-nehalem/gcc-11.2.0/gdal-3.8.5-jinp3qwjrgxgjkmeodai45qhlgrn7r32/include
+-- CUDA is not available.
+CMake Warning at CMakeLists.txt:319 (MESSAGE):
+  CUDA is required for compiling GPU accelerated computations into this
+  project.  Please install CUDA or re-run cmake with -i to specify the CUDA
+  directories if you need these features.
+
+
+CMake Warning at CMakeLists.txt:320 (MESSAGE):
+  GPU and related accelerations will be disable for this build.
+
+
+-- Disabling CUDA Support.
+-- Could NOT find Doxygen (missing: DOXYGEN_EXECUTABLE) 
+CMake Warning at CMakeLists.txt:425 (MESSAGE):
+  Doxygen need to be installed to generate the doxygen documentation
+
+
+-- Configuring done
+-- Generating done
+-- Build files have been written to: /uufs/chpc.utah.edu/common/home/u1417379/QES-project/QES-Public/build-omp
+Consolidate compiler generated dependencies of target qesutil
+[ 29%] Built target qesutil
+Consolidate compiler generated dependencies of target qeswindscore
+[ 94%] Built target qeswindscore
+Consolidate compiler generated dependencies of target qesWinds
+[100%] Built target qesWinds
+BUILD OK (CPU-only, OpenMP red-black solver compiled in): /uufs/chpc.utah.edu/common/home/u1417379/QES-project/QES-Public/build-omp/qesWinds/qesWinds

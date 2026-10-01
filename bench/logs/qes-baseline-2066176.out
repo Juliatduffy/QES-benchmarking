@@ -1,0 +1,44 @@
+================ provenance ================
+2026-09-27T14:40:45-06:00
+grn046
+4.18.0-553.144.1.el8_10.x86_64
+job 2066176 partition=granite-guest qos=granite-guest
+CPU(s):              192
+Thread(s) per core:  2
+Core(s) per socket:  96
+Socket(s):           1
+NUMA node(s):        1
+Model name:          AMD EPYC 9654P 96-Core Processor
+CPU MHz:             2400.000
+CPU max MHz:         2400.0000
+CPU min MHz:         1500.0000
+L2 cache:            1024K
+L3 cache:            32768K
+NUMA node0 CPU(s):   0-191
+available: 1 nodes (0)
+node 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 120 121 122 123 124 125 126 127 128 129 130 131 132 133 134 135 136 137 138 139 140 141 142 143 144 145 146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191
+node 0 size: 386473 MB
+node 0 free: 370812 MB
+node distances:
+node   0 
+  0:  10 
+kernel.numa_balancing = 0
+THP enabled: always madvise [never]
+THP defrag:  always defer defer+madvise [madvise] never
+Cpus_allowed_list:	0-191
+other jobs on this node:
+  none
+exe: /uufs/chpc.utah.edu/common/home/u1417379/QES-project/QES-Public/build-omp/qesWinds/qesWinds  md5=add00664f6d5300e07a15385955d0772
+xml: /uufs/chpc.utah.edu/common/home/u1417379/QES-project/bench/inputs/seoulgrid_flat2s.xml  md5=3403c0d8dc235e7d7d4bce0bbe2141d2  maxIterations=200
+QES-Public: dced7ec5 0 modified tracked files
+ncores=96  threads=96 1
+================ runs ================
+RESULT T=96  solver=RB iters=200 resid=0.183208466 solve_s=4.43853 ms_per_iter=22.19 wall=0:16.13 maxRSS_GB=10.2
+RESULT T=1   solver=RB iters=200 resid=0.183208466 solve_s=97.6024 ms_per_iter=488.01 wall=1:49.15 maxRSS_GB=10.2
+================ bitwise check across thread counts ================
+var               n      ndiff   maxULP    max|diff|        relL2      relLinf        L2(ref)       L2(test)
+u          74649600          0        0   0.0000e+00   0.0000e+00   0.0000e+00 3.48948778e+04 3.48948778e+04
+v          74649600          0        0   0.0000e+00   0.0000e+00   0.0000e+00 3.48372355e+05 3.48372355e+05
+w          74649600          0        0   0.0000e+00   0.0000e+00   0.0000e+00 1.58985330e+03 1.58985330e+03
+icell      74649600          0        0   0.0000e+00   0.0000e+00   0.0000e+00 8.64000000e+03 8.64000000e+03
+VERDICT: BITWISE IDENTICAL
