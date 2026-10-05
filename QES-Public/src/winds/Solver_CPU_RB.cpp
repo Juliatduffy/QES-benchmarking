@@ -93,7 +93,8 @@ void Solver_CPU_RB::solve(WINDSGeneralData *WGD, const int &itermax)
   std::cout << "[Solver]\t Running Red/Black CPU Solver ..." << std::endl;
 
   while (iter < itermax && max_error > tol) {
-
+// Error calculation
+      max_error = 0.0;// Reset error value before error calculation
 // Save previous iteration values for error calculation
 #pragma omp parallel private(icell_cent, icell_face, error) default(none) shared(WGD, lambda, lambda_old, max_error, R)
     {
@@ -162,8 +163,7 @@ void Solver_CPU_RB::solve(WINDSGeneralData *WGD, const int &itermax)
       }
       // end of omp for (with implicit barrier)
 
-      // Error calculation
-      max_error = 0.0;// Reset error value before error calculation
+      
 #pragma omp for reduction(max \
                           : max_error)
       for (int k = 1; k < domain.nz() - 1; ++k) {
