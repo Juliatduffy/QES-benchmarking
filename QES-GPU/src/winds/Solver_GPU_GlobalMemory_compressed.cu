@@ -38,9 +38,6 @@
  */
 
 #include "Solver_GPU_GlobalMemory_compressed.h"
-#include <cooperative_groups.h>
-#include <cooperative_groups/reduce.h>
-namespace cg = cooperative_groups;
 
 #include <map>
 #include <array>  
@@ -106,6 +103,14 @@ __global__ void divergenceGlobal_compressed(float *d_u0, float *d_v0, float *d_w
 }
 
 
+// biggest value across the 32 threads of a warp, the answer ends up in the warp's first thread
+static __device__ float warpMax(float value)
+{
+  for (int step = 16; step > 0; step /= 2)
+    value = fmaxf(value, __shfl_down_sync(0xffffffff, value, step));
+  return value;
+}
+
 // SOR red-black kernel
 // Same as the fuse kernel, but instead of getting the coefficients of each cell from
 // six big float arrays, each cell has a 2-byte code, and the six values for
@@ -143,14 +148,14 @@ __global__ void SOR_RB_Global_compressed(float *d_lambda, int nx, int ny, int nz
                         + n * d_lambda[id - (nx - 1) * (ny - 1)]
                         - d_R[id])
                    + (1.0 - omega) * d_lambda[id];
-    error = fabs(new_lambda - d_lambda[id]); 
+    error = fabs(new_lambda - d_lambda[id]);
     d_lambda[id] = new_lambda;
   }
-  auto warp = cg::tiled_partition<32>(cg::this_thread_block());
-  float warp_max = cg::reduce(warp, error, cg::greater<float>());
-  if (warp.thread_rank() == 0 && warp_max > *d_error) {
+  // only the warp's first thread updates the global max
+  // (errors are never negative, so comparing their bits as ints works)
+  float warp_max = warpMax(error);
+  if (threadIdx.x % 32 == 0 && warp_max > *d_error)
     atomicMax((int *)d_error, __float_as_int(warp_max));
-  }
 }
 
 
@@ -180,11 +185,11 @@ __global__ void SOR_RB_Float_compressed(float *d_lambda, int nx, int ny, int nz,
     error = fabs(new_lambda - d_lambda[id]);
     d_lambda[id] = new_lambda;
   }
-  auto warp = cg::tiled_partition<32>(cg::this_thread_block());
-  float warp_max = cg::reduce(warp, error, cg::greater<float>());
-  if (warp.thread_rank() == 0 && warp_max > *d_error) {
+  // only the warp's first thread updates the global max
+  // (errors are never negative, so comparing their bits as ints works)
+  float warp_max = warpMax(error);
+  if (threadIdx.x % 32 == 0 && warp_max > *d_error)
     atomicMax((int *)d_error, __float_as_int(warp_max));
-  }
 }
 
 
@@ -343,20 +348,14 @@ void Solver_GPU_GlobalMemory_compressed::solve(WINDSGeneralData *WGD, const int 
   float *d_dz_array;
   float *d_error;
 
-  // Build the coefficient dictionary once on the CPU before running the wind solve
+  // build the dictionary once on the CPU, every solve after that reuses it
   if (!dictionary_built) {
-    auto build_start = std::chrono::high_resolution_clock::now();
     dictionary_fits = buildCoefficientDictionary(WGD, numcell_cent, cell_codes, coefficient_table);
     dictionary_built = true;
-    std::chrono::duration<float> build_time = std::chrono::high_resolution_clock::now() - build_start;
-    if (dictionary_fits) {
-      long number_of_codes = coefficient_table.size() / COEFFICIENTS_PER_CELL;
-      std::cout << "[Solver] compressed: " << number_of_codes << " distinct coefficient sets, built in "
-                << build_time.count() << " s" << std::endl;
-    } else {
-      std::cout << "[Solver] compressed: more than " << MAX_CODES << " distinct coefficient sets, "
-                << "using the float coefficients instead (same answer, fuse speed)" << std::endl;
-    }
+    if (dictionary_fits)
+      std::cout << "[Solver] compressed: " << coefficient_table.size() / COEFFICIENTS_PER_CELL << " coefficient combos, they all fit :)" << std::endl;
+    else
+      std::cout << "[Solver] compressed: too many coefficient combos for 2-byte codes, just using the float arrays (same as fuse)" << std::endl;
   }
 
   auto start = std::chrono::high_resolution_clock::now();// Start recording execution time

@@ -38,9 +38,6 @@
  */
 
 #include "Solver_GPU_GlobalMemory_fuse.h"
-#include <cooperative_groups.h>
-#include <cooperative_groups/reduce.h>
-namespace cg = cooperative_groups;
 
 using namespace std::chrono;
 using namespace std;
@@ -92,6 +89,14 @@ __global__ void divergenceGlobal_fuse(float *d_u0, float *d_v0, float *d_w0, flo
 }
 
 
+// biggest value across the 32 threads of a warp, the answer ends up in the warp's first thread
+static __device__ float warpMax(float value)
+{
+  for (int step = 16; step > 0; step /= 2)
+    value = fmaxf(value, __shfl_down_sync(0xffffffff, value, step));
+  return value;
+}
+
 // SOR RedBlack Kernel.
 //
 //
@@ -118,12 +123,10 @@ __global__ void SOR_RB_Global_fuse(float *d_lambda, int nx, int ny, int nz, floa
     error = fabs(new_lambda - d_lambda[id]); 
     d_lambda[id] = new_lambda;
   }
-  // largest error in each warp, then one atomic per warp
-  auto warp = cg::tiled_partition<32>(cg::this_thread_block());
-  float warp_max = cg::reduce(warp, error, cg::greater<float>());
-  if (warp.thread_rank() == 0 && warp_max > *d_error) {
+  // only the warp's first thread updates the global max
+  float warp_max = warpMax(error);
+  if (threadIdx.x % 32 == 0 && warp_max > *d_error)
     atomicMax((int *)d_error, __float_as_int(warp_max));
-  }
 }
 
 
