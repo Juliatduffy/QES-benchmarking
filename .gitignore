@@ -12,3 +12,5 @@ bench/tools/ncdiff_fields
 *.nsys-rep
 *.ncu-rep
 planfortoday.md
+# dev scratch data (large DEMs, solver dumps)
+QES-*/scratch/
