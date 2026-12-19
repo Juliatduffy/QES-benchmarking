@@ -21,6 +21,7 @@
 #               dense  large with 30 000 new particles per step
 #               fit12g 2002 x 752 x 141, 5 000 particles/step: too big as float for a 12 GB card (RTX 3060), fits at <= 24 bits
 #               fit24g 3002 x 1002 x 141: too big as float for a 24 GB card (RTX 3090), fits at <= 24 bits
+#               fit12g24 2002 x 692 x 141, 5 000 particles/step: on a 12 GB card float does not fit, 28 bits and below do
 #               fit12g20 2002 x 722 x 141, 13 000 particles/step: on a 12 GB card only 20 bits and below fit
 #               fit24g20 3002 x 902 x 141, 20 000 particles/step: on a 24 GB card only 20 bits and below fit
 #               NXxNYxNZ or NXxNYxNZxN   any other size (N = new particles per step, default 10 000)
@@ -104,6 +105,7 @@ size_args() {
     huge) echo "-x 1602 -y 802 -z 141" ;;
     fit12g) echo "-x 2002 -y 752 -z 141 -N 5000" ;;    # 12 GB card: the original does not fit, 24 bits and below do
     fit24g) echo "-x 3002 -y 1002 -z 141" ;;           # 24 GB card: the original does not fit, 24 bits and below do
+    fit12g24) echo "-x 2002 -y 692 -z 141 -N 5000" ;;  # 12 GB card (RTX 3060): float does not fit, 28 bits and below do; ~25 GB RAM
     fit12g20) echo "-x 2002 -y 722 -z 141 -N 13000" ;; # 12 GB card: float and 24 bits do not fit, 20 bits and below do
     fit24g20) echo "-x 3002 -y 902 -z 141 -N 20000" ;; # 24 GB card: float and 24 bits do not fit, 20 bits and below do
     dense) echo "-x 402 -y 202 -z 141 -N 30000" ;;
@@ -125,15 +127,15 @@ mem_estimate() {
     len = 1.25 * $4 * int(($1 - 21.5) / 2 + 0.999) + $4; part = len * 288 / 1e9;
     orig = (3 * nf + 12 * nc) * 4 / 1e9 + part;
     printf "%.0f M cells, %.1f M particle slots (%.2f GB). GPU memory: original %.1f GB", $1 * $2 * $3 / 1e6, len / 1e6, part, orig;
-    split("24 20 16 12", bits, " ");
-    for (b = 1; b <= 4; b++) {
+    split("28 24 20 16 12", bits, " ");
+    for (b = 1; b <= 5; b++) {
       f = (3 * nf + 11 * nc) * bits[b] / 8 / 1e9; need = f + part; pk = f + nc * 4 / 1e9; if (pk > need) need = pk;
       printf ", %d-bit %.1f GB", bits[b], need; fit[b] = need
     }
     if (gpu > 0) {
       cap = gpu * 1048576 / 1e9 - 0.6;
       printf "\n         this GPU: %.1f GB usable -> original %s", cap, orig < cap ? "fits" : "does NOT fit";
-      for (b = 1; b <= 4; b++) printf ", %d-bit %s", bits[b], fit[b] < cap ? "fits" : "does NOT fit";
+      for (b = 1; b <= 5; b++) printf ", %d-bit %s", bits[b], fit[b] < cap ? "fits" : "does NOT fit";
     }
     hostgb = $1 * $2 * $3 * 130 / 1e9;
     printf "\n         host RAM about %.0f GB", hostgb;

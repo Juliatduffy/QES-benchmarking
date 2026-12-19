@@ -51,6 +51,7 @@ class TURBGeneralData;
  *
  * Variants, chosen with qesPlumeGPU -c <variant> (bits are sign+exponent+mantissa):
  *   ff-ctl     winds and turbulence in 32 bits (1+8+23): same values, no bytes saved -> the decode cost alone
+ *   ff-wt28    both in 28 bits (1+8+19)
  *   ff-wt24    both in 24 bits (1+8+15)
  *   ff-wt20    both in 20 bits (1+8+11)
  *   ff-wt16    both in 16 bits (1+8+7)

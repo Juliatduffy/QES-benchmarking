@@ -816,7 +816,7 @@ struct FieldsAoS : InterpolationFF::Fields
 // ---------------------------------------------------------------------------------------------
 // InterpolationFF
 // ---------------------------------------------------------------------------------------------
-static const char *const ff_variants[] = { "ff-ctl", "ff-wt24", "ff-wt20", "ff-wt16", "ff-wt16e5", "ff-wt12", "ff-w16", "ff-t16",
+static const char *const ff_variants[] = { "ff-ctl", "ff-wt28", "ff-wt24", "ff-wt20", "ff-wt16", "ff-wt16e5", "ff-wt12", "ff-w16", "ff-t16",
                                            "ff-wt24r", "ff-wt20r", "ff-wt16r", "ff-wt16e5r", "ff-wt12r",
                                            "f32", "nonut", "h16", "bf16", "q16", "aos32", "aos16" };
 
@@ -855,6 +855,8 @@ InterpolationFF::InterpolationFF(const std::string &variant, const WINDSGeneralD
   }
   if (base == "ff-ctl") {
     m_fields = new FieldsT<8, 23, 8, 23>(WGD, TGD);
+  } else if (base == "ff-wt28") {
+    m_fields = new FieldsT<8, 19, 8, 19>(WGD, TGD);
   } else if (base == "ff-wt24") {
     m_fields = new FieldsT<8, 15, 8, 15>(WGD, TGD);
   } else if (base == "ff-wt20") {
