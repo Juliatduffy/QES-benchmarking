@@ -7,8 +7,8 @@
 #   VARIANTS="h16 aos32" bash plume_alt_compare.sh             only these (the original always runs)
 #   SIZES="medium large xlarge xxlarge" VARIANTS="ff-ctl ff-wt24 ff-wt20 ff-wt16 ff-wt12 bf16 h16" bash plume_alt_compare.sh
 #                                                               speedup vs domain size (where FitFloat starts to pay off)
-#   SIZES="huge" NTRIALS=1 VARIANTS="ff-wt24 ff-wt20 ff-wt16 bf16" bash plume_alt_compare.sh
-#                                                               a domain too big for a 12 GB card as float (needs ~45 GB of RAM)
+#   SIZES="fit24g" STEPS=3000 NTRIALS=1 NVERIFY=0 VARIANTS="ff-wt24 ff-wt20 ff-wt16 bf16" bash plume_alt_compare.sh
+#                                                               too big for a 24 GB card as float (STEPS=2000 for fit12g)
 #
 # Environment (all optional):
 #   EXE       path to an already built qesPlumeGPU (otherwise this script builds QES-FitFloat in build-gpu-sm$ARCH)
@@ -19,12 +19,15 @@
 #               medium 202 x 152 x 141 (240 MB)            xlarge 802 x 402 x 141 (2.6 GB)
 #               xxlarge 1202 x 602 x 141 (5.7 GB)          huge   1602 x 802 x 141 (10 GB: too big for a 12 GB card as float)
 #               dense  large with 30 000 new particles per step
+#               fit12g 2002 x 752 x 141, 5 000 particles/step: too big as float for a 12 GB card (RTX 3060), fits at <= 24 bits
+#               fit24g 3002 x 1002 x 141: too big as float for a 24 GB card (RTX 3090), fits at <= 24 bits
 #               NXxNYxNZ or NXxNYxNZxN   any other size (N = new particles per step, default 10 000)
 #   VARIANTS  storage variants (default below); see QES-FitFloat/src/plume/CUDA/Interpolation_FitFloat.h
 #   NTRIALS   timed runs per version per size, alternating (default 3); every timed run also saves its
 #             concentration, so the trials double as the accuracy samples
 #   STEPS     time steps per run (default 1500)
-#   NVERIFY   positions for the deterministic interpolation check (default 1000000)
+#   NVERIFY   positions for the deterministic interpolation check (default 1000000; 0 = skip it, e.g. on a size
+#             where the original does not fit, since the check keeps the float fields on the GPU too)
 #   NCU       1 = profile the interpolation kernels with Nsight Compute on the large domain, 0 = skip,
 #             auto (default) = only if ncu is on the PATH
 #   WORK      output directory (default Testing/plume_alt/<date>_<host>)
@@ -47,18 +50,22 @@ WORK=${WORK:-$ROOT/Testing/plume_alt/${STAMP}_${HOST}}
 export OMP_NUM_THREADS=${OMP_NUM_THREADS:-8}
 PY=${PY:-python3}
 
+# with several GPUs, pick one with CUDA_VISIBLE_DEVICES=<index as nvidia-smi shows it>; PCI_BUS_ID makes CUDA number
+# the GPUs the way nvidia-smi does, and every nvidia-smi query below looks at that GPU only
+export CUDA_DEVICE_ORDER=${CUDA_DEVICE_ORDER:-PCI_BUS_ID}
+SMI_SEL=""; [ -n "${CUDA_VISIBLE_DEVICES:-}" ] && SMI_SEL="-i ${CUDA_VISIBLE_DEVICES%%,*}"
 mkdir -p "$WORK"
 LOG=$WORK/plume_alt.log
 exec > >(tee "$LOG") 2>&1
 
-GPU=$(nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null | head -1)
+GPU=$(nvidia-smi $SMI_SEL --query-gpu=name,memory.total,driver_version --format=csv,noheader 2>/dev/null | head -1)
 echo "plume field storage study   host: $HOST   GPU: $GPU   date: $(date '+%Y-%m-%d %H:%M')"
 echo "commit: $(git -C "$ROOT" rev-parse --short HEAD 2>/dev/null) ($(git -C "$ROOT" branch --show-current 2>/dev/null)), uncommitted changes: $(git -C "$ROOT" status --porcelain 2>/dev/null | grep -c -E 'Interpolation_FitFloat|qesPlumeGPU')"
 echo "variants: $VARIANTS   sizes: $SIZES   trials: $NTRIALS   steps: $STEPS   verify positions: $NVERIFY   work: $WORK"
 
 # ---- build (unless EXE is given) ----
 if [ -z "${EXE:-}" ]; then
-  ARCH=${ARCH:-$(nvidia-smi --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d '.')}
+  ARCH=${ARCH:-$(nvidia-smi $SMI_SEL --query-gpu=compute_cap --format=csv,noheader 2>/dev/null | head -1 | tr -d '.')}
   [ -z "$ARCH" ] && { echo "could not detect the GPU architecture; set ARCH (e.g. ARCH=80)"; exit 1; }
   BUILD=${BUILD:-$ROOT/build-gpu-sm$ARCH}
   if [ -f "$BUILD/CMakeCache.txt" ] && ! grep -q "^CMAKE_HOME_DIRECTORY:INTERNAL=$ROOT/QES-FitFloat\$" "$BUILD/CMakeCache.txt"; then
@@ -89,6 +96,8 @@ size_args() {
     xlarge) echo "-x 802 -y 402 -z 141" ;;
     xxlarge) echo "-x 1202 -y 602 -z 141" ;;
     huge) echo "-x 1602 -y 802 -z 141" ;;
+    fit12g) echo "-x 2002 -y 752 -z 141 -N 5000" ;;    # 12 GB card: the original does not fit, 24 bits and below do
+    fit24g) echo "-x 3002 -y 1002 -z 141" ;;           # 24 GB card: the original does not fit, 24 bits and below do
     dense) echo "-x 402 -y 202 -z 141 -N 30000" ;;
     [0-9]*x[0-9]*x[0-9]*)   # custom: NXxNYxNZ or NXxNYxNZxN (N = new particles per step)
       IFS=x read -r SX SY SZ SN <<< "$1"
@@ -96,24 +105,34 @@ size_args() {
     *) echo "unknown size $1" >&2; exit 1 ;;
   esac
 }
-# what a size needs on the GPU, from the same formulas as qesPlumeGPU (14 fields; particle buffers = 2 lists of
-# 136 B + 12 B of random numbers per particle; length = 1.25 x new x ceil((nx - 21.5) / 2) + new)
+# what a size needs, from the same formulas as qesPlumeGPU: the original keeps 15 float fields on the GPU (3 face-
+# centred winds + 12 cell-centred turbulence fields incl. tke), the storage variants 14 (no tke) at their width plus one
+# float field during the packing check; particle buffers = 2 lists of 136 B + 12 B of random numbers per particle,
+# length = 1.25 x new x ceil((nx - 21.5) / 2) + new. Host RAM: about 130 B per cell (qesPlumeGPU frees what it never reads).
 mem_estimate() {
   local A X Y Z NP=10000
   A=($(size_args $1)); X=${A[1]}; Y=${A[3]}; Z=${A[5]}; [ ${#A[@]} -gt 6 ] && NP=${A[7]}
   echo "$X $Y $Z $NP" | awk -v gpu="${GPU_MB:-0}" -v host="${HOST_MB:-0}" '{
     nf = ($1 + 1) * ($2 + 1) * ($3 + 1); nc = ($1 - 1) * ($2 - 1) * ($3 - 1);
-    f32 = (3 * nf + 11 * nc) * 4 / 1e9; len = 1.25 * $4 * int(($1 - 21.5) / 2 + 0.999) + $4; part = len * 284 / 1e9;
-    printf "%.0f M cells; fields %.2f GB as float, %.2f GB at 24 bits, %.2f GB at 20, %.2f GB at 16, %.2f GB at 12; particle buffers %.2f GB (%.1f M)",
-      $1 * $2 * $3 / 1e6, f32, f32 * 24 / 32, f32 * 20 / 32, f32 / 2, f32 * 12 / 32, part, len / 1e6;
-    if (gpu > 0) { printf "; GPU has %.1f GB", gpu / 1024; if (f32 + part > gpu / 1024 * 0.95) printf " -> the original should NOT fit" }
-    # the host keeps WINDSGeneralData + TURBGeneralData, about 52 arrays of 4 bytes per cell, plus the packing buffers
-    hostgb = $1 * $2 * $3 * 230 / 1e9;
+    len = 1.25 * $4 * int(($1 - 21.5) / 2 + 0.999) + $4; part = len * 284 / 1e9;
+    orig = (3 * nf + 12 * nc) * 4 / 1e9 + part;
+    printf "%.0f M cells, %.1f M particle slots (%.2f GB). GPU memory: original %.1f GB", $1 * $2 * $3 / 1e6, len / 1e6, part, orig;
+    split("24 20 16 12", bits, " ");
+    for (b = 1; b <= 4; b++) {
+      f = (3 * nf + 11 * nc) * bits[b] / 8 / 1e9; need = f + part; pk = f + nc * 4 / 1e9; if (pk > need) need = pk;
+      printf ", %d-bit %.1f GB", bits[b], need; fit[b] = need
+    }
+    if (gpu > 0) {
+      cap = gpu * 1048576 / 1e9 - 0.5;
+      printf "\n         this GPU: %.1f GB usable -> original %s", cap, orig < cap ? "fits" : "does NOT fit";
+      for (b = 1; b <= 4; b++) printf ", %d-bit %s", bits[b], fit[b] < cap ? "fits" : "does NOT fit";
+    }
+    hostgb = $1 * $2 * $3 * 130 / 1e9;
     printf "\n         host RAM about %.0f GB", hostgb;
     if (host > 0) { printf " (%.0f GB available now)", host / 1024; if (hostgb > host / 1024 * 0.9) printf " -> probably too little RAM: the run may be killed" }
   }'
 }
-GPU_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+GPU_MB=$(nvidia-smi $SMI_SEL --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
 HOST_MB=$(awk '/MemAvailable/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null)
 cmd_for() { # <version> <size args>
   if [ "$1" = original ]; then echo "$EXE $2 -n $STEPS"; else echo "$EXE $2 -n $STEPS -c $1"; fi
@@ -126,7 +145,9 @@ echo
 echo "=== 1. storage statistics and deterministic interpolation check ($FIRST domain, $NVERIFY random positions) ==="
 echo "    [Storage] = per field, what a read returns vs the float value (relative errors over nonzero values; bias = mean signed relative error)"
 echo "    [verify]  = per interpolated output, variant kernel vs original kernel at the same positions"
+[ "$NVERIFY" -gt 0 ] || { echo "  (skipped: NVERIFY=0)"; }
 for V in $VARIANTS; do
+  [ "$NVERIFY" -gt 0 ] || break
   echo "--- $V"
   if "$EXE" $(size_args $FIRST) -c $V -V $NVERIFY > "$WORK/verify_$V.txt" 2>&1; then
     grep -E '^\[(Storage|verify|FitFloat)\]' "$WORK/verify_$V.txt" | grep -v -E 'packing (winds|time)|GPU decode mismatches: 0' | sed 's/^\[\([A-Za-z]*\)\]\t */  [\1] /'

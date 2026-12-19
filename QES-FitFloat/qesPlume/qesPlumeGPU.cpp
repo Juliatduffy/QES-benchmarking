@@ -140,15 +140,37 @@ public:
   }
 };
 
+// frees a host array this driver never reads (the uniform-flow case needs only u, v, w, icellflag and the
+// turbulence fields); keeps host RAM at about 130 B per cell instead of 230 B, so larger domains fit in RAM
+template<class T>
+static void release(std::vector<T> &v)
+{
+  std::vector<T>().swap(v);
+}
+
+// stops with a clear message when a field does not fit on the GPU (the float fields of a large domain)
+static void device_alloc(float **p, long n, const char *what)
+{
+  cudaError_t err = cudaMalloc((void **)p, n * sizeof(float));
+  if (err != cudaSuccess) {
+    size_t freeB = 0, totalB = 0;
+    cudaGetLastError();
+    cudaMemGetInfo(&freeB, &totalB);
+    std::cerr << "[ERROR]\t out of GPU memory: cannot allocate " << what << " as float (" << n * sizeof(float) / 1e9
+              << " GB); " << freeB / 1e9 << " of " << totalB / 1e9 << " GB free: " << cudaGetErrorString(err) << std::endl;
+    exit(EXIT_FAILURE);
+  }
+}
+
 // device copies of the native fields (QES_data.cpp is not part of the GPU library; same code as test_CUDA_plume.cpp)
 static void copy_winds_gpu(const WINDSGeneralData *WGD, QESWindsData &d)
 {
   long n = WGD->domain.numFaceCentered();
-  cudaMalloc((void **)&d.u, n * sizeof(float));
+  device_alloc(&d.u, n, "u");
   cudaMemcpy(d.u, WGD->u.data(), n * sizeof(float), cudaMemcpyHostToDevice);
-  cudaMalloc((void **)&d.v, n * sizeof(float));
+  device_alloc(&d.v, n, "v");
   cudaMemcpy(d.v, WGD->v.data(), n * sizeof(float), cudaMemcpyHostToDevice);
-  cudaMalloc((void **)&d.w, n * sizeof(float));
+  device_alloc(&d.w, n, "w");
   cudaMemcpy(d.w, WGD->w.data(), n * sizeof(float), cudaMemcpyHostToDevice);
 }
 
@@ -157,8 +179,9 @@ static void copy_turb_gpu(const TURBGeneralData *TGD, QESTurbData &d)
   long n = TGD->domain.numCellCentered();
   const std::vector<float> *src[] = { &TGD->txx, &TGD->txy, &TGD->txz, &TGD->tyy, &TGD->tyz, &TGD->tzz, &TGD->div_tau_x, &TGD->div_tau_y, &TGD->div_tau_z, &TGD->CoEps, &TGD->nuT, &TGD->tke };
   float **dst[] = { &d.txx, &d.txy, &d.txz, &d.tyy, &d.tyz, &d.tzz, &d.div_tau_x, &d.div_tau_y, &d.div_tau_z, &d.CoEps, &d.nuT, &d.tke };
+  const char *names[] = { "txx", "txy", "txz", "tyy", "tyz", "tzz", "div_tau_x", "div_tau_y", "div_tau_z", "CoEps", "nuT", "tke" };
   for (int f = 0; f < 12; f++) {
-    cudaMalloc((void **)dst[f], n * sizeof(float));
+    device_alloc(dst[f], n, names[f]);
     cudaMemcpy(*dst[f], src[f]->data(), n * sizeof(float), cudaMemcpyHostToDevice);
   }
 }
@@ -285,6 +308,12 @@ int main(int argc, char *argv[])
 
   auto *WGD = new WINDSGeneralData(domain);
   WGD->timestamp.emplace_back("2020-01-01T00:00:00");
+  // solver, cut-cell and building arrays: unused here (TURBGeneralData's constructor reads only icellflag)
+  release(WGD->e), release(WGD->f), release(WGD->g), release(WGD->h), release(WGD->m), release(WGD->n);
+  release(WGD->building_volume_frac), release(WGD->terrain_volume_frac);
+  release(WGD->ni), release(WGD->nj), release(WGD->nk), release(WGD->ti), release(WGD->tj), release(WGD->tk);
+  release(WGD->wall_distance), release(WGD->center_id), release(WGD->icellflag_initial), release(WGD->ibuilding_flag);
+  release(WGD->mixingLengths), release(WGD->u0), release(WGD->v0), release(WGD->w0);
   TURBGeneralData *TGD = new TURBGeneralData(WGD);
 
   for (int k = 0; k < domain.nz(); ++k) {
@@ -308,6 +337,11 @@ int main(int argc, char *argv[])
     }
   }
   TGD->divergenceStress();
+  // velocity gradients, mixing length and the divergence scratch arrays: not needed after this point
+  release(TGD->iturbflag), release(TGD->Lm), release(TGD->icellfluid);
+  release(TGD->Gxx), release(TGD->Gxy), release(TGD->Gxz), release(TGD->Gyx), release(TGD->Gyy), release(TGD->Gyz);
+  release(TGD->Gzx), release(TGD->Gzy), release(TGD->Gzz);
+  release(TGD->tmp_dtoxdx), release(TGD->tmp_dtoydy), release(TGD->tmp_dtozdz);
   initTimer.stop();
 
   // particles leave the domain where the trilinear stencil would leave the arrays
