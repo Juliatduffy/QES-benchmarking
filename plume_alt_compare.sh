@@ -21,6 +21,8 @@
 #               dense  large with 30 000 new particles per step
 #               fit12g 2002 x 752 x 141, 5 000 particles/step: too big as float for a 12 GB card (RTX 3060), fits at <= 24 bits
 #               fit24g 3002 x 1002 x 141: too big as float for a 24 GB card (RTX 3090), fits at <= 24 bits
+#               fit12g20 2002 x 722 x 141, 13 000 particles/step: on a 12 GB card only 20 bits and below fit
+#               fit24g20 3002 x 902 x 141, 20 000 particles/step: on a 24 GB card only 20 bits and below fit
 #               NXxNYxNZ or NXxNYxNZxN   any other size (N = new particles per step, default 10 000)
 #   VARIANTS  storage variants (default below); see QES-FitFloat/src/plume/CUDA/Interpolation_FitFloat.h.
 #             ff-wt24r ff-wt20r ff-wt16r ff-wt16e5r ff-wt12r = the same widths rounded to nearest (FitFloat truncates).
@@ -102,6 +104,8 @@ size_args() {
     huge) echo "-x 1602 -y 802 -z 141" ;;
     fit12g) echo "-x 2002 -y 752 -z 141 -N 5000" ;;    # 12 GB card: the original does not fit, 24 bits and below do
     fit24g) echo "-x 3002 -y 1002 -z 141" ;;           # 24 GB card: the original does not fit, 24 bits and below do
+    fit12g20) echo "-x 2002 -y 722 -z 141 -N 13000" ;; # 12 GB card: float and 24 bits do not fit, 20 bits and below do
+    fit24g20) echo "-x 3002 -y 902 -z 141 -N 20000" ;; # 24 GB card: float and 24 bits do not fit, 20 bits and below do
     dense) echo "-x 402 -y 202 -z 141 -N 30000" ;;
     [0-9]*x[0-9]*x[0-9]*)   # custom: NXxNYxNZ or NXxNYxNZxN (N = new particles per step)
       IFS=x read -r SX SY SZ SN <<< "$1"
