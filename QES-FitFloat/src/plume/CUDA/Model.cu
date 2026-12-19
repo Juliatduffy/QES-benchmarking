@@ -240,6 +240,40 @@ __global__ void advect_particle(particle_array d_particle_list,
   }
 }
 
+void Model::prepareNew(int num_new_particle, RandomGenerator *random, Partition *partition)
+{
+  if (num_new_particle != m_newLength || random != m_newRandom) {
+    if (m_newLength > 0) {
+      partition->free_device_particle_list(m_new);
+      m_newRandom->destroy("new_particle");
+    }
+    partition->allocate_device_particle_list(m_new, num_new_particle);
+    random->create("new_particle", 3 * num_new_particle);
+    m_newLength = num_new_particle;
+    m_newRandom = random;
+  }
+  // state, ID and pos are set by the caller every step, the rest by the interpolation and set_new_particle
+}
+
+Model::~Model()
+{
+  if (m_newLength > 0) {
+    // the RandomGenerator may already be gone (it frees its own arrays); free the particle list only
+    cudaFree(m_new.state);
+    cudaFree(m_new.ID);
+    cudaFree(m_new.CoEps);
+    cudaFree(m_new.nuT);
+    cudaFree(m_new.pos);
+    cudaFree(m_new.velMean);
+    cudaFree(m_new.velFluct);
+    cudaFree(m_new.velFluct_old);
+    cudaFree(m_new.delta_velFluct);
+    cudaFree(m_new.tau);
+    cudaFree(m_new.tau_old);
+    cudaFree(m_new.flux_div);
+  }
+}
+
 void Model::getNewParticle(const int &num_new_particle,
                            particle_array d_particle,
                            const QESTurbData &d_qes_turb_data,
@@ -251,8 +285,8 @@ void Model::getNewParticle(const int &num_new_particle,
   int blockSize = 256;
   int numBlocks = (num_new_particle + blockSize - 1) / blockSize;
 
-  particle_array d_new_particle;
-  partition->allocate_device_particle_list(d_new_particle, num_new_particle);
+  prepareNew(num_new_particle, random, partition);
+  particle_array d_new_particle = m_new;
 
   cudaMemset(d_new_particle.state, ACTIVE, num_new_particle * sizeof(ParticleState));
   std::vector<uint32_t> new_ID(num_new_particle);
@@ -263,7 +297,6 @@ void Model::getNewParticle(const int &num_new_particle,
 
   interpolation->get(d_new_particle, d_qes_turb_data, qes_grid, num_new_particle);
 
-  random->create("new_particle", 3 * num_new_particle);
   random->generate("new_particle", 0.0, 1.0);
 
   set_new_particle<<<numBlocks, blockSize>>>(num_new_particle, d_new_particle, random->get("new_particle"));
@@ -271,8 +304,6 @@ void Model::getNewParticle(const int &num_new_particle,
   // cudaDeviceSynchronize();
   partition->insert(num_new_particle, d_new_particle, d_particle);
 
-  random->destroy("new_particle");
-  partition->free_device_particle_list(d_new_particle);
   cudaDeviceSynchronize();
 }
 
@@ -288,8 +319,8 @@ void Model::getNewParticle(const int &num_new_particle,
   int blockSize = 256;
   int numBlocks = (num_new_particle + blockSize - 1) / blockSize;
 
-  particle_array d_new_particle;
-  partition->allocate_device_particle_list(d_new_particle, num_new_particle);
+  prepareNew(num_new_particle, random, partition);
+  particle_array d_new_particle = m_new;
 
   cudaMemset(d_new_particle.state, ACTIVE, num_new_particle * sizeof(ParticleState));
   std::vector<uint32_t> new_ID(num_new_particle);
@@ -300,15 +331,12 @@ void Model::getNewParticle(const int &num_new_particle,
 
   interpolation->getNew(d_new_particle, qes_grid, num_new_particle);
 
-  random->create("new_particle", 3 * num_new_particle);
   random->generate("new_particle", 0.0, 1.0);
 
   set_new_particle<<<numBlocks, blockSize>>>(num_new_particle, d_new_particle, random->get("new_particle"));
 
   partition->insert(num_new_particle, d_new_particle, d_particle);
 
-  random->destroy("new_particle");
-  partition->free_device_particle_list(d_new_particle);
   cudaDeviceSynchronize();
 }
 

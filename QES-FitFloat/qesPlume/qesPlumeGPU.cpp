@@ -470,6 +470,19 @@ int main(int argc, char *argv[])
   partition->allocate_device_particle_list(d_particle[1], length);
   random->create("advect", 3 * length);
   cudaDeviceSynchronize();
+  {
+    // the particle buffers and random numbers are allocated by library code that does not check: stop here,
+    // with the numbers, instead of an "illegal memory access" in the first kernel that uses a null buffer
+    cudaError_t err = cudaGetLastError();
+    size_t freeB = 0, totalB = 0;
+    cudaMemGetInfo(&freeB, &totalB);
+    if (err != cudaSuccess) {
+      std::cerr << "[ERROR]\t out of GPU memory for the particle buffers (" << length << " slots, " << length * 288.0 / 1e9
+                << " GB) after the fields: " << cudaGetErrorString(err) << "; " << freeB / 1e9 << " of " << totalB / 1e9 << " GB free" << std::endl;
+      return EXIT_FAILURE;
+    }
+    printf("[qesPlumeGPU]\t GPU memory after setup: %.2f of %.2f GB free\n", freeB / 1e9, totalB / 1e9);
+  }
   gpuInitTimer.stop();
 
   float timeStep = 1.0;
@@ -494,6 +507,17 @@ int main(int argc, char *argv[])
       model->getNewParticle(new_particle, d_particle[idx], d_qes_turb_data, qes_grid, random, interpolation, partition);
     }
     sourceTimer.stop();
+    {
+      // getNewParticle ends with a device synchronize, so this catches a failed allocation or kernel of this step
+      cudaError_t err = cudaGetLastError();
+      if (err != cudaSuccess) {
+        size_t freeB = 0, totalB = 0;
+        cudaMemGetInfo(&freeB, &totalB);
+        std::cerr << "[ERROR]\t CUDA error at step " << k << " (new particles): " << cudaGetErrorString(err) << "; "
+                  << freeB / 1e9 << " of " << totalB / 1e9 << " GB free" << std::endl;
+        return EXIT_FAILURE;
+      }
+    }
 
     interpTimer.start();
     if (ff) {
@@ -518,6 +542,14 @@ int main(int argc, char *argv[])
   // any kernel failure in the loop would otherwise go unnoticed and produce NaN statistics
   cudaError_t cuda_err = cudaDeviceSynchronize();
   if (cuda_err == cudaSuccess) cuda_err = cudaGetLastError();
+  if (args.unified && cuda_err == cudaSuccess) {
+    // the managed fields are not read after the loop; freeing them returns the GPU memory their pages took,
+    // so the few allocations below (particle counts) cannot fail
+    float *um[] = { d_qes_winds_data.u, d_qes_winds_data.v, d_qes_winds_data.w, d_qes_turb_data.txx, d_qes_turb_data.txy,
+                    d_qes_turb_data.txz, d_qes_turb_data.tyy, d_qes_turb_data.tyz, d_qes_turb_data.tzz, d_qes_turb_data.div_tau_x,
+                    d_qes_turb_data.div_tau_y, d_qes_turb_data.div_tau_z, d_qes_turb_data.CoEps, d_qes_turb_data.nuT, d_qes_turb_data.tke };
+    for (float *p : um) cudaFree(p);
+  }
   if (cuda_err != cudaSuccess) {
     std::cerr << "[ERROR]\t CUDA error during the time loop: " << cudaGetErrorString(cuda_err) << std::endl;
     return EXIT_FAILURE;

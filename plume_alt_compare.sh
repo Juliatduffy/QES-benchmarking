@@ -7,7 +7,7 @@
 #   VARIANTS="h16 aos32" bash plume_alt_compare.sh             only these (the original always runs)
 #   SIZES="medium large xlarge xxlarge" VARIANTS="ff-ctl ff-wt24 ff-wt20 ff-wt16 ff-wt12 bf16 h16" bash plume_alt_compare.sh
 #                                                               speedup vs domain size (where FitFloat starts to pay off)
-#   SIZES="fit24g" STEPS=3000 NTRIALS=1 NVERIFY=0 VARIANTS="orig-um orig-umrm ff-wt24r ff-wt20r ff-wt16r bf16" bash plume_alt_compare.sh
+#   SIZES="fit24g" STEPS=3000 NTRIALS=1 NVERIFY=0 VARIANTS="orig-um orig-umrm ff-wt24 ff-wt20 ff-wt16 bf16" bash plume_alt_compare.sh
 #                                                               too big for a 24 GB card as float (STEPS=2000 for fit12g)
 #
 # Environment (all optional):
@@ -115,14 +115,14 @@ size_args() {
 }
 # what a size needs, from the same formulas as qesPlumeGPU: the original keeps 15 float fields on the GPU (3 face-
 # centred winds + 12 cell-centred turbulence fields incl. tke), the storage variants 14 (no tke) at their width plus one
-# float field during the packing check; particle buffers = 2 lists of 136 B + 12 B of random numbers per particle,
+# float field during the packing check; particle buffers = 2 lists of 136 B + 12 B of random numbers + 4 B of sort index per particle,
 # length = 1.25 x new x ceil((nx - 21.5) / 2) + new. Host RAM: about 130 B per cell (qesPlumeGPU frees what it never reads).
 mem_estimate() {
   local A X Y Z NP=10000
   A=($(size_args $1)); X=${A[1]}; Y=${A[3]}; Z=${A[5]}; [ ${#A[@]} -gt 6 ] && NP=${A[7]}
   echo "$X $Y $Z $NP" | awk -v gpu="${GPU_MB:-0}" -v host="${HOST_MB:-0}" '{
     nf = ($1 + 1) * ($2 + 1) * ($3 + 1); nc = ($1 - 1) * ($2 - 1) * ($3 - 1);
-    len = 1.25 * $4 * int(($1 - 21.5) / 2 + 0.999) + $4; part = len * 284 / 1e9;
+    len = 1.25 * $4 * int(($1 - 21.5) / 2 + 0.999) + $4; part = len * 288 / 1e9;
     orig = (3 * nf + 12 * nc) * 4 / 1e9 + part;
     printf "%.0f M cells, %.1f M particle slots (%.2f GB). GPU memory: original %.1f GB", $1 * $2 * $3 / 1e6, len / 1e6, part, orig;
     split("24 20 16 12", bits, " ");
@@ -131,7 +131,7 @@ mem_estimate() {
       printf ", %d-bit %.1f GB", bits[b], need; fit[b] = need
     }
     if (gpu > 0) {
-      cap = gpu * 1048576 / 1e9 - 0.5;
+      cap = gpu * 1048576 / 1e9 - 0.6;
       printf "\n         this GPU: %.1f GB usable -> original %s", cap, orig < cap ? "fits" : "does NOT fit";
       for (b = 1; b <= 4; b++) printf ", %d-bit %s", bits[b], fit[b] < cap ? "fits" : "does NOT fit";
     }

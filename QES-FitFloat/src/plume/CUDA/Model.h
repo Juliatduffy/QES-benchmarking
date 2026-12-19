@@ -63,9 +63,7 @@ public:
     id_gen = ParticleIDGen::getInstance();
   }
 
-  ~Model()
-  {
-  }
+  ~Model();
 
   void getNewParticle(const int &num_new_particle,
                       particle_array d_particle,
@@ -89,6 +87,15 @@ public:
 
 private:
   ParticleIDGen *id_gen;
+
+  // The list of new particles and its random numbers are allocated once and reused every step (they were
+  // allocated and freed every step). Same values, but no cudaMalloc inside the time loop: with the fields in
+  // unified memory (qesPlumeGPU -c orig-um) the migrated pages fill the GPU, and a per-step cudaMalloc then
+  // fails and the kernels write through null pointers. Also saves 13 cudaMalloc/cudaFree pairs per step.
+  void prepareNew(int num_new_particle, RandomGenerator *random, Partition *partition);
+  particle_array m_new{};
+  int m_newLength = 0;
+  RandomGenerator *m_newRandom = nullptr;
 };
 
 #endif
