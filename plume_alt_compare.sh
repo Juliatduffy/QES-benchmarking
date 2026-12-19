@@ -5,6 +5,10 @@
 #   bash plume_alt_compare.sh                      everything (defaults below), ~1-1.5 h on an A100
 #   SIZES="large" NTRIALS=2 bash plume_alt_compare.sh          quicker
 #   VARIANTS="h16 aos32" bash plume_alt_compare.sh             only these (the original always runs)
+#   SIZES="medium large xlarge xxlarge" VARIANTS="ff-ctl ff-wt24 ff-wt20 ff-wt16 ff-wt12 bf16 h16" bash plume_alt_compare.sh
+#                                                               speedup vs domain size (where FitFloat starts to pay off)
+#   SIZES="huge" NTRIALS=1 VARIANTS="ff-wt24 ff-wt20 ff-wt16 bf16" bash plume_alt_compare.sh
+#                                                               a domain too big for a 12 GB card as float (needs ~45 GB of RAM)
 #
 # Environment (all optional):
 #   EXE       path to an already built qesPlumeGPU (otherwise this script builds QES-FitFloat in build-gpu-sm$ARCH)
@@ -12,7 +16,10 @@
 #   EXTRA_CMAKE  extra cmake arguments for the build (e.g. -DNETCDF_CXX_DIR=...)
 #   SIZES     domain presets, run in this order (default "large small xlarge"):
 #               small  102 x 102 x 141 (fields 83 MB)      large  402 x 202 x 141 (648 MB)
-#               xlarge 802 x 402 x 141 (2.6 GB)            dense  large with 30 000 new particles per step
+#               medium 202 x 152 x 141 (240 MB)            xlarge 802 x 402 x 141 (2.6 GB)
+#               xxlarge 1202 x 602 x 141 (5.7 GB)          huge   1602 x 802 x 141 (10 GB: too big for a 12 GB card as float)
+#               dense  large with 30 000 new particles per step
+#               NXxNYxNZ or NXxNYxNZxN   any other size (N = new particles per step, default 10 000)
 #   VARIANTS  storage variants (default below); see QES-FitFloat/src/plume/CUDA/Interpolation_FitFloat.h
 #   NTRIALS   timed runs per version per size, alternating (default 3); every timed run also saves its
 #             concentration, so the trials double as the accuracy samples
@@ -22,7 +29,8 @@
 #             auto (default) = only if ncu is on the PATH
 #   WORK      output directory (default Testing/plume_alt/<date>_<host>)
 #
-# Writes: $WORK/plume_alt.log (the summary to read), per-run outputs and *.txt next to it.
+# Writes: $WORK/plume_alt.log (the summary to read), $WORK/speedup_by_size.csv (one row per size and version),
+#         per-run outputs and *.txt next to it. Each size prints what it needs in GPU memory and host RAM first.
 
 set -u
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -76,12 +84,37 @@ $PY -c "import numpy" 2>/dev/null || { HAVE_NUMPY=0; echo "WARNING: $PY has no n
 size_args() {
   case $1 in
     small) echo "-x 102 -y 102 -z 141" ;;
+    medium) echo "-x 202 -y 152 -z 141" ;;
     large) echo "-x 402 -y 202 -z 141" ;;
     xlarge) echo "-x 802 -y 402 -z 141" ;;
+    xxlarge) echo "-x 1202 -y 602 -z 141" ;;
+    huge) echo "-x 1602 -y 802 -z 141" ;;
     dense) echo "-x 402 -y 202 -z 141 -N 30000" ;;
+    [0-9]*x[0-9]*x[0-9]*)   # custom: NXxNYxNZ or NXxNYxNZxN (N = new particles per step)
+      IFS=x read -r SX SY SZ SN <<< "$1"
+      echo "-x $SX -y $SY -z $SZ${SN:+ -N $SN}" ;;
     *) echo "unknown size $1" >&2; exit 1 ;;
   esac
 }
+# what a size needs on the GPU, from the same formulas as qesPlumeGPU (14 fields; particle buffers = 2 lists of
+# 136 B + 12 B of random numbers per particle; length = 1.25 x new x ceil((nx - 21.5) / 2) + new)
+mem_estimate() {
+  local A X Y Z NP=10000
+  A=($(size_args $1)); X=${A[1]}; Y=${A[3]}; Z=${A[5]}; [ ${#A[@]} -gt 6 ] && NP=${A[7]}
+  echo "$X $Y $Z $NP" | awk -v gpu="${GPU_MB:-0}" -v host="${HOST_MB:-0}" '{
+    nf = ($1 + 1) * ($2 + 1) * ($3 + 1); nc = ($1 - 1) * ($2 - 1) * ($3 - 1);
+    f32 = (3 * nf + 11 * nc) * 4 / 1e9; len = 1.25 * $4 * int(($1 - 21.5) / 2 + 0.999) + $4; part = len * 284 / 1e9;
+    printf "%.0f M cells; fields %.2f GB as float, %.2f GB at 24 bits, %.2f GB at 20, %.2f GB at 16, %.2f GB at 12; particle buffers %.2f GB (%.1f M)",
+      $1 * $2 * $3 / 1e6, f32, f32 * 24 / 32, f32 * 20 / 32, f32 / 2, f32 * 12 / 32, part, len / 1e6;
+    if (gpu > 0) { printf "; GPU has %.1f GB", gpu / 1024; if (f32 + part > gpu / 1024 * 0.95) printf " -> the original should NOT fit" }
+    # the host keeps WINDSGeneralData + TURBGeneralData, about 52 arrays of 4 bytes per cell, plus the packing buffers
+    hostgb = $1 * $2 * $3 * 230 / 1e9;
+    printf "\n         host RAM about %.0f GB", hostgb;
+    if (host > 0) { printf " (%.0f GB available now)", host / 1024; if (hostgb > host / 1024 * 0.9) printf " -> probably too little RAM: the run may be killed" }
+  }'
+}
+GPU_MB=$(nvidia-smi --query-gpu=memory.total --format=csv,noheader,nounits 2>/dev/null | head -1)
+HOST_MB=$(awk '/MemAvailable/ { print int($2 / 1024) }' /proc/meminfo 2>/dev/null)
 cmd_for() { # <version> <size args>
   if [ "$1" = original ]; then echo "$EXE $2 -n $STEPS"; else echo "$EXE $2 -n $STEPS -c $1"; fi
 }
@@ -103,11 +136,15 @@ for V in $VARIANTS; do
 done
 
 # ---- 2. timing + accuracy samples per size ----
+# one row per size and version, for the speedup-vs-size plot (speedup 0 = the original did not run)
+CSV=$WORK/speedup_by_size.csv
+echo "size,args,version,runs,loop_avg_s,interp_avg_s,loop_speedup,interp_speedup,MB_fields,active_particles" > "$CSV"
 declare -A LSUM LMIN ISUM N
 for SIZE in $SIZES; do
   SA=$(size_args $SIZE)
   echo
   echo "=== 2. $SIZE domain ($SA): $NTRIALS alternating trials of $STEPS steps ==="
+  echo "  needs: $(mem_estimate $SIZE)"
   for NAME in original $VARIANTS; do LSUM[$NAME]=0; ISUM[$NAME]=0; LMIN[$NAME]=1000000000; N[$NAME]=0; done
   # untimed warm-up (GPU clocks, driver, file system), so the first timed version is not penalised
   $(cmd_for original "$SA" | sed "s/-n $STEPS/-n 300/") > $WORK/${SIZE}_warmup.txt 2>&1
@@ -129,13 +166,26 @@ for SIZE in $SIZES; do
   done
   echo "  time (s), averages over the counted trials; speedup = original avg / version avg"
   printf "    %-10s %4s %9s %9s %10s %8s %9s %10s\n" version runs loop_min loop_avg interp_avg speedup interp_x MB_fields
-  OL=$(echo "${LSUM[original]} / ${N[original]}" | bc -l 2>/dev/null)
-  OI=$(echo "${ISUM[original]} / ${N[original]}" | bc -l 2>/dev/null)
+  if [ "${N[original]}" = 0 ]; then
+    echo "    (the original did not run on this size, so there is no speedup to report: see ${SIZE}_original_t1.txt;"
+    echo "     'out of memory' there means only the reduced-storage versions fit on this GPU)"
+    OL=0; OI=0
+  else
+    OL=$(echo "${LSUM[original]} / ${N[original]}" | bc -l)
+    OI=$(echo "${ISUM[original]} / ${N[original]}" | bc -l)
+  fi
   for NAME in original $VARIANTS; do
-    if [ "${N[$NAME]}" = 0 ]; then printf "    %-10s %4d  (no runs)\n" $NAME 0; continue; fi
+    if [ "${N[$NAME]}" = 0 ]; then printf "    %-10s %4d  (no runs)\n" $NAME 0; echo "$SIZE,$SA,$NAME,0,,,,,," >> "$CSV"; continue; fi
     LA=$(echo "${LSUM[$NAME]} / ${N[$NAME]}" | bc -l); IA=$(echo "${ISUM[$NAME]} / ${N[$NAME]}" | bc -l)
     MB=$(grep -h "device bytes for the 14 fields" $WORK/${SIZE}_${NAME}_t1.txt 2>/dev/null | sed -n 's/.*-> \([0-9.]*\) MB packed.*/\1/p')
-    printf "    %-10s %4d %9.3f %9.3f %10.3f %7.2fx %8.2fx %10s\n" $NAME ${N[$NAME]} ${LMIN[$NAME]} $LA $IA $(echo "$OL / $LA" | bc -l) $(echo "$OI / $IA" | bc -l) "${MB:-float}"
+    if [ "$OL" = 0 ]; then SP=0; SI=0; else SP=$(echo "$OL / $LA" | bc -l); SI=$(echo "$OI / $IA" | bc -l); fi
+    if [ "$OL" = 0 ]; then
+      printf "    %-10s %4d %9.3f %9.3f %10.3f %8s %9s %10s\n" $NAME ${N[$NAME]} ${LMIN[$NAME]} $LA $IA "-" "-" "${MB:-float}"
+    else
+      printf "    %-10s %4d %9.3f %9.3f %10.3f %7.2fx %8.2fx %10s\n" $NAME ${N[$NAME]} ${LMIN[$NAME]} $LA $IA $SP $SI "${MB:-float}"
+    fi
+    ACT=$(grep -h "summary:" $WORK/${SIZE}_${NAME}_t*.txt 2>/dev/null | tail -1 | sed -n 's/.* active=\([0-9]*\).*/\1/p')
+    printf "%s,%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%s,%s\n" $SIZE "$SA" $NAME ${N[$NAME]} $LA $IA $SP $SI "${MB:-}" "${ACT:-}" >> "$CSV"
   done
   if [ $HAVE_NUMPY = 1 ]; then $PY "$ROOT/plume_alt_analyze.py" "$WORK" "$SIZE" original $VARIANTS; fi
 done
@@ -160,5 +210,18 @@ if [ "$NCU" = 1 ]; then
   done
   $PY "$ROOT/plume_alt_ncu.py" $CSVS
 fi
+echo
+echo "=== speedup of the time loop by size (original avg / version avg; '-' = did not run) ==="
+printf "  %-10s" version; for SIZE in $SIZES; do printf " %9s" $SIZE; done; echo
+for NAME in $VARIANTS; do
+  printf "  %-10s" $NAME
+  for SIZE in $SIZES; do
+    V=$(awk -F, -v s=$SIZE -v n=$NAME '$1 == s && $3 == n { print ($4 == 0 ? "-" : ($7 == 0 ? "runs" : sprintf("%.2fx", $7))) }' "$CSV")
+    printf " %9s" "${V:--}"
+  done
+  echo
+done
+echo "  ('runs' = this version ran but the original did not, e.g. out of GPU memory)"
+echo "  table as CSV: $CSV"
 echo
 echo "done $(date '+%Y-%m-%d %H:%M'); log: $LOG"
