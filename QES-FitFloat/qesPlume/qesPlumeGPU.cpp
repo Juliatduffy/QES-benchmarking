@@ -94,7 +94,9 @@ public:
   PlumeGPUArgs()
   {
     reg("help", "help/usage information", ArgumentParsing::NONE, 'h');
-    reg("fitFloat", "FitFloat variant for the wind/turbulence fields: " + InterpolationFF::variants() + " (default: original float arrays)", ArgumentParsing::STRING, 'c');
+    reg("fitFloat", "FitFloat variant for the wind/turbulence fields: " + InterpolationFF::variants()
+                      + "; or orig-um / orig-umrm: the original float fields in CUDA unified memory (oversubscribes the GPU when they do not fit;"
+                      + " umrm adds the read-mostly hint) (default: original float arrays)", ArgumentParsing::STRING, 'c');
     reg("steps", "number of time steps of 1 s (default 1500)", ArgumentParsing::INT, 'n');
     reg("spinup", "steps before the concentration averaging starts (default 500)", ArgumentParsing::INT, 's');
     reg("newParticles", "particles released per step at (20, 50, 70) (default 10000)", ArgumentParsing::INT, 'N');
@@ -105,7 +107,8 @@ public:
     reg("outbasename", "basename of the concentration file <basename>_plumeOut.nc (default: no file)", ArgumentParsing::STRING, 'o');
     reg("verify", "with -c: interpolate N fixed random positions with the original kernels and with the variant, compare all 14 outputs, then exit", ArgumentParsing::INT, 'V');
   }
-  std::string fitFloat, outbasename;
+  std::string fitFloat, outbasename, label = "original";
+  int unified = 0;/**< 1 = orig-um, 2 = orig-umrm: the original code with its float fields in managed memory */
   int steps = 1500, spinup = 500, newParticles = 10000, bufferLength = 0, nx = 102, ny = 102, nz = 141, verify = 0;
 
   void process(int argc, char *argv[])
@@ -125,6 +128,13 @@ public:
     isSet("ny", ny);
     isSet("nz", nz);
     isSet("verify", verify);
+    if (fitFloat == "orig-um" || fitFloat == "orig-umrm") {
+      unified = fitFloat == "orig-um" ? 1 : 2;
+      label = fitFloat;
+      fitFloat.clear();
+    } else if (!fitFloat.empty()) {
+      label = fitFloat;
+    }
     if (verify > 0 && fitFloat.empty()) {
       std::cerr << "[ERROR]\t -V needs a variant (-c)" << std::endl;
       exit(EXIT_FAILURE);
@@ -160,6 +170,49 @@ static void device_alloc(float **p, long n, const char *what)
               << " GB); " << freeB / 1e9 << " of " << totalB / 1e9 << " GB free: " << cudaGetErrorString(err) << std::endl;
     exit(EXIT_FAILURE);
   }
+}
+
+// orig-um / orig-umrm: one float field in CUDA managed (unified) memory. The values are written from the host, so
+// every page starts in host RAM and moves to the GPU on demand when a kernel touches it; when the fields do not
+// fit, the driver evicts pages back to the host (oversubscription). The host vector is freed right after, so host
+// RAM holds each field once. read_mostly = cudaMemAdviseSetReadMostly (the fields are never written in the loop).
+static void managed_field(std::vector<float> &src, float **dst, bool read_mostly, const char *what)
+{
+  const size_t bytes = src.size() * sizeof(float);
+  cudaError_t err = cudaMallocManaged((void **)dst, bytes);
+  if (err != cudaSuccess) {
+    std::cerr << "[ERROR]\t cudaMallocManaged failed for " << what << " (" << bytes / 1e9 << " GB): " << cudaGetErrorString(err) << std::endl;
+    exit(EXIT_FAILURE);
+  }
+  std::memcpy(*dst, src.data(), bytes);
+  if (read_mostly) {
+    int dev = 0;
+    cudaGetDevice(&dev);
+#if CUDART_VERSION >= 13000
+    cudaMemLocation loc;
+    loc.type = cudaMemLocationTypeDevice;
+    loc.id = dev;
+    cudaMemAdvise(*dst, bytes, cudaMemAdviseSetReadMostly, loc);
+#else
+    cudaMemAdvise(*dst, bytes, cudaMemAdviseSetReadMostly, dev);
+#endif
+  }
+  release(src);
+}
+
+static void copy_managed(WINDSGeneralData *WGD, TURBGeneralData *TGD, QESWindsData &dw, QESTurbData &dt, bool read_mostly)
+{
+  managed_field(WGD->u, &dw.u, read_mostly, "u");
+  managed_field(WGD->v, &dw.v, read_mostly, "v");
+  managed_field(WGD->w, &dw.w, read_mostly, "w");
+  std::vector<float> *src[] = { &TGD->txx, &TGD->txy, &TGD->txz, &TGD->tyy, &TGD->tyz, &TGD->tzz, &TGD->div_tau_x, &TGD->div_tau_y, &TGD->div_tau_z, &TGD->CoEps, &TGD->nuT, &TGD->tke };
+  float **dst[] = { &dt.txx, &dt.txy, &dt.txz, &dt.tyy, &dt.tyz, &dt.tzz, &dt.div_tau_x, &dt.div_tau_y, &dt.div_tau_z, &dt.CoEps, &dt.nuT, &dt.tke };
+  const char *names[] = { "txx", "txy", "txz", "tyy", "tyz", "tzz", "div_tau_x", "div_tau_y", "div_tau_z", "CoEps", "nuT", "tke" };
+  for (int f = 0; f < 12; f++) managed_field(*src[f], dst[f], read_mostly, names[f]);
+  size_t freeB = 0, totalB = 0;
+  cudaMemGetInfo(&freeB, &totalB);
+  printf("[unified]\t 15 float fields in managed memory (%s): %.2f GB; GPU has %.2f of %.2f GB free before the particle buffers\n",
+         read_mostly ? "read-mostly hint" : "no hints", (3.0 * WGD->domain.numFaceCentered() + 12.0 * TGD->domain.numCellCentered()) * 4 / 1e9, freeB / 1e9, totalB / 1e9);
 }
 
 // device copies of the native fields (QES_data.cpp is not part of the GPU library; same code as test_CUDA_plume.cpp)
@@ -278,7 +331,7 @@ int main(int argc, char *argv[])
 
   std::cout << "###################################################################" << std::endl;
   std::cout << "[qesPlumeGPU]\t GPU particle model, uniform-flow case"
-            << (args.fitFloat.empty() ? " (original float fields)" : " (FitFloat " + args.fitFloat + ")") << std::endl;
+            << (args.unified ? " (original float fields in unified memory, " + args.label + ")" : args.fitFloat.empty() ? " (original float fields)" : " (FitFloat " + args.fitFloat + ")") << std::endl;
   std::cout << "###################################################################" << std::endl;
 
   Stopwatch initTimer("initialization");
@@ -393,8 +446,12 @@ int main(int argc, char *argv[])
   QESTurbData d_qes_turb_data;
   InterpolationFF *ff = nullptr;
   if (args.fitFloat.empty() || args.verify > 0) {
-    copy_winds_gpu(WGD, d_qes_winds_data);
-    copy_turb_gpu(TGD, d_qes_turb_data);
+    if (args.unified) {
+      copy_managed(WGD, TGD, d_qes_winds_data, d_qes_turb_data, args.unified == 2);
+    } else {
+      copy_winds_gpu(WGD, d_qes_winds_data);
+      copy_turb_gpu(TGD, d_qes_turb_data);
+    }
   }
   if (!args.fitFloat.empty()) {
     ff = new InterpolationFF(args.fitFloat, WGD, TGD);
@@ -565,7 +622,7 @@ int main(int argc, char *argv[])
   std::cout << "-------------------------------------------------------------------" << std::endl;
   // one line for scripts
   printf("[qesPlumeGPU]\t summary: variant=%s domain=%dx%dx%d steps=%d new=%d buffer=%d active=%d loop=%.4f interp=%.4f advect=%.4f source=%.4f partition=%.4f conc=%.4f packing=%.4f r2=%.5f\n",
-         args.fitFloat.empty() ? "original" : args.fitFloat.c_str(), args.nx, args.ny, args.nz, ntest, new_particle, length, active_count,
+         args.label.c_str(), args.nx, args.ny, args.nz, ntest, new_particle, length, active_count,
          timeLoopTimer.seconds(), interpTimer.seconds(), advectTimer.seconds(), sourceTimer.seconds(), partitonTimer.seconds(), concenTimer.seconds(),
          ff ? ff->packingTime() : 0.0, R2);
 

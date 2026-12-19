@@ -288,6 +288,31 @@ __global__ void checkDecodeFF_plume(C packed, const float *expected, long n, uns
   }
 }
 
+// FitFloat's writer truncates the mantissa (rounds toward zero), which biases every stored value toward 0 by
+// about half a unit in the last kept place. The "...r" variants first round the float to M mantissa bits,
+// round to nearest, ties to even (like bf16 / the IEEE conversions); FitFloat's truncation then keeps exactly that
+// value. A carry into the exponent is the correct rounding; past the largest finite value it gives Inf as IEEE does.
+static bool g_ff_round = false;
+
+template<unsigned int M>
+static inline float round_to_mantissa(float x)
+{
+  if constexpr (M >= 23) {
+    return x;
+  } else {
+  constexpr unsigned int shift = 23 - M;
+  unsigned int u;
+  std::memcpy(&u, &x, sizeof(u));
+  if (((u >> 23) & 0xFFu) == 0xFFu) return x;// NaN, Inf
+  const unsigned int lsb = (u >> shift) & 1u;
+  u += (1u << (shift - 1)) - 1u + lsb;
+  u &= ~((1u << shift) - 1u);
+  float r;
+  std::memcpy(&r, &u, sizeof(r));
+  return r;
+  }
+}
+
 template<unsigned int E, unsigned int M>
 static void pack_field(const char *name, const std::vector<float> &src, FitFloatArray<float, E, M> &dst, PackStats &st)
 {
@@ -297,7 +322,7 @@ static void pack_field(const char *name, const std::vector<float> &src, FitFloat
 #pragma omp parallel for
   for (long b = 0; b < nb; b++) {
     for (size_t i = (size_t)b * 32; i < std::min(n, (size_t)b * 32 + 32); i++) {
-      h.quick_write(i, src[i]);
+      h.quick_write(i, g_ff_round ? round_to_mantissa<M>(src[i]) : src[i]);
     }
   }
   long ch = 0, oor = 0;
@@ -792,6 +817,7 @@ struct FieldsAoS : InterpolationFF::Fields
 // InterpolationFF
 // ---------------------------------------------------------------------------------------------
 static const char *const ff_variants[] = { "ff-ctl", "ff-wt24", "ff-wt20", "ff-wt16", "ff-wt16e5", "ff-wt12", "ff-w16", "ff-t16",
+                                           "ff-wt24r", "ff-wt20r", "ff-wt16r", "ff-wt16e5r", "ff-wt12r",
                                            "f32", "nonut", "h16", "bf16", "q16", "aos32", "aos16" };
 
 bool InterpolationFF::isValid(const std::string &variant)
@@ -820,17 +846,24 @@ InterpolationFF::InterpolationFF(const std::string &variant, const WINDSGeneralD
   }
   std::cout << "[FitFloat]\t packing winds and turbulence fields, variant " << variant << std::endl;
   auto t0 = std::chrono::high_resolution_clock::now();
-  if (variant == "ff-ctl") {
+  // the "...r" variants: same layout as without r, values rounded to nearest instead of truncated
+  std::string base = variant;
+  g_ff_round = variant.size() > 3 && variant.rfind("ff-", 0) == 0 && variant.back() == 'r';
+  if (g_ff_round) {
+    base.pop_back();
+    printf("[FitFloat]\t rounding: to nearest, ties to even (FitFloat itself truncates)\n");
+  }
+  if (base == "ff-ctl") {
     m_fields = new FieldsT<8, 23, 8, 23>(WGD, TGD);
-  } else if (variant == "ff-wt24") {
+  } else if (base == "ff-wt24") {
     m_fields = new FieldsT<8, 15, 8, 15>(WGD, TGD);
-  } else if (variant == "ff-wt20") {
+  } else if (base == "ff-wt20") {
     m_fields = new FieldsT<8, 11, 8, 11>(WGD, TGD);
-  } else if (variant == "ff-wt16") {
+  } else if (base == "ff-wt16") {
     m_fields = new FieldsT<8, 7, 8, 7>(WGD, TGD);
-  } else if (variant == "ff-wt16e5") {
+  } else if (base == "ff-wt16e5") {
     m_fields = new FieldsT<5, 10, 5, 10>(WGD, TGD);
-  } else if (variant == "ff-wt12") {
+  } else if (base == "ff-wt12") {
     m_fields = new FieldsT<8, 3, 8, 3>(WGD, TGD);
   } else if (variant == "ff-w16") {
     m_fields = new FieldsT<8, 7, 8, 23>(WGD, TGD);

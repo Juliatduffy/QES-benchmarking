@@ -7,7 +7,7 @@
 #   VARIANTS="h16 aos32" bash plume_alt_compare.sh             only these (the original always runs)
 #   SIZES="medium large xlarge xxlarge" VARIANTS="ff-ctl ff-wt24 ff-wt20 ff-wt16 ff-wt12 bf16 h16" bash plume_alt_compare.sh
 #                                                               speedup vs domain size (where FitFloat starts to pay off)
-#   SIZES="fit24g" STEPS=3000 NTRIALS=1 NVERIFY=0 VARIANTS="ff-wt24 ff-wt20 ff-wt16 bf16" bash plume_alt_compare.sh
+#   SIZES="fit24g" STEPS=3000 NTRIALS=1 NVERIFY=0 VARIANTS="orig-um orig-umrm ff-wt24r ff-wt20r ff-wt16r bf16" bash plume_alt_compare.sh
 #                                                               too big for a 24 GB card as float (STEPS=2000 for fit12g)
 #
 # Environment (all optional):
@@ -22,7 +22,11 @@
 #               fit12g 2002 x 752 x 141, 5 000 particles/step: too big as float for a 12 GB card (RTX 3060), fits at <= 24 bits
 #               fit24g 3002 x 1002 x 141: too big as float for a 24 GB card (RTX 3090), fits at <= 24 bits
 #               NXxNYxNZ or NXxNYxNZxN   any other size (N = new particles per step, default 10 000)
-#   VARIANTS  storage variants (default below); see QES-FitFloat/src/plume/CUDA/Interpolation_FitFloat.h
+#   VARIANTS  storage variants (default below); see QES-FitFloat/src/plume/CUDA/Interpolation_FitFloat.h.
+#             ff-wt24r ff-wt20r ff-wt16r ff-wt16e5r ff-wt12r = the same widths rounded to nearest (FitFloat truncates).
+#             orig-um / orig-umrm = the original code with its float fields in CUDA unified memory: the baseline on a
+#             size where the original does not fit (oversubscription; needs Linux, not WSL). Speedups on such a size
+#             are against orig-um (or orig-umrm if only that ran).
 #   NTRIALS   timed runs per version per size, alternating (default 3); every timed run also saves its
 #             concentration, so the trials double as the accuracy samples
 #   STEPS     time steps per run (default 1500)
@@ -187,13 +191,21 @@ for SIZE in $SIZES; do
   done
   echo "  time (s), averages over the counted trials; speedup = original avg / version avg"
   printf "    %-10s %4s %9s %9s %10s %8s %9s %10s\n" version runs loop_min loop_avg interp_avg speedup interp_x MB_fields
+  # speedup reference: the original, or, where it does not fit, the original in unified memory (orig-um/orig-umrm)
+  REF=original
   if [ "${N[original]}" = 0 ]; then
+    for U in orig-um orig-umrm; do
+      if [ "${N[$U]:-0}" != 0 ]; then REF=$U; break; fi
+    done
+  fi
+  if [ "${N[$REF]}" = 0 ]; then
     echo "    (the original did not run on this size, so there is no speedup to report: see ${SIZE}_original_t1.txt;"
-    echo "     'out of memory' there means only the reduced-storage versions fit on this GPU)"
+    echo "     'out of GPU memory' there means only the reduced-storage versions fit; add orig-um to VARIANTS for a baseline)"
     OL=0; OI=0
   else
-    OL=$(echo "${LSUM[original]} / ${N[original]}" | bc -l)
-    OI=$(echo "${ISUM[original]} / ${N[original]}" | bc -l)
+    [ "$REF" != original ] && echo "    (the original does not fit on this GPU: speedups are against $REF, the original code with its float fields in unified memory)"
+    OL=$(echo "${LSUM[$REF]} / ${N[$REF]}" | bc -l)
+    OI=$(echo "${ISUM[$REF]} / ${N[$REF]}" | bc -l)
   fi
   for NAME in original $VARIANTS; do
     if [ "${N[$NAME]}" = 0 ]; then printf "    %-10s %4d  (no runs)\n" $NAME 0; echo "$SIZE,$SA,$NAME,0,,,,,," >> "$CSV"; continue; fi
@@ -208,7 +220,8 @@ for SIZE in $SIZES; do
     ACT=$(grep -h "summary:" $WORK/${SIZE}_${NAME}_t*.txt 2>/dev/null | tail -1 | sed -n 's/.* active=\([0-9]*\).*/\1/p')
     printf "%s,%s,%s,%d,%.4f,%.4f,%.4f,%.4f,%s,%s\n" $SIZE "$SA" $NAME ${N[$NAME]} $LA $IA $SP $SI "${MB:-}" "${ACT:-}" >> "$CSV"
   done
-  if [ $HAVE_NUMPY = 1 ]; then $PY "$ROOT/plume_alt_analyze.py" "$WORK" "$SIZE" original $VARIANTS; fi
+  # accuracy against the float answer: the original, or orig-um where only that ran (same float fields, same code)
+  if [ $HAVE_NUMPY = 1 ]; then $PY "$ROOT/plume_alt_analyze.py" "$WORK" "$SIZE" $REF $(echo " original $VARIANTS " | sed "s/ $REF / /"); fi
 done
 
 # ---- 3. Nsight Compute: what the interpolation kernels do in memory (large domain, one late step) ----
